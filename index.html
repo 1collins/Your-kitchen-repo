@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Unico Kitchen — Recipes, Shop & Gas</title>
+<style>
+  /* --------------------------
+     Simple styles — easy to edit
+     -------------------------- */
+  :root{--accent:#ff6b35;--muted:#666;--bg:#fafafa}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,system-ui,sans-serif;background:var(--bg);color:#111}
+  header{background:#fff;padding:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);position:sticky;top:0;z-index:40}
+  .container{max-width:1000px;margin:0 auto;padding:12px}
+  .header-row{display:flex;align-items:center;gap:12px}
+  .brand{font-weight:800;color:var(--accent);font-size:18px}
+  .tabs{margin-left:20px;display:flex;gap:8px}
+  .tab{padding:8px 10px;border-radius:8px;cursor:pointer}
+  .tab.active{background:#fff;border:1px solid #eee;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+  .actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .count{background:var(--accent);color:#fff;padding:4px 8px;border-radius:999px;font-weight:700}
+  button{cursor:pointer;border:none;padding:8px 10px;border-radius:8px;background:var(--accent);color:#fff}
+  .ghost{background:#eee;color:#111}
+  main{padding:18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+  .card{background:#fff;padding:12px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.04)}
+  .card img{width:100%;height:150px;object-fit:cover;border-radius:8px}
+  .buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .hidden{display:none}
+  .shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+  .shop-item img{height:110px;width:100%;object-fit:cover;border-radius:8px}
+  .cart-panel{position:fixed;right:16px;bottom:16px;background:#fff;padding:12px;border-radius:10px;box-shadow:0 14px 40px rgba(0,0,0,.12);width:320px;max-height:70vh;overflow:auto;z-index:60}
+  .ingredient-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px dashed #f0f0f0}
+  .blink{ animation: blinkAnim .9s ease-in-out; }
+  @keyframes blinkAnim { 0%{transform:scale(1)}50%{transform:scale(1.05)}100%{transform:scale(1)} }
+  footer{padding:16px;text-align:center;color:var(--muted);font-size:13px}
+  input[type=number]{padding:6px;border:1px solid #eee;border-radius:6px}
+  small.note{color:var(--muted);display:block;margin-top:6px}
+  @media (max-width:720px){ .grid{grid-template-columns:1fr} .tabs{display:none} .cart-panel{width:92%;right:4%} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container header-row">
+    <div style="display:flex;align-items:center;gap:12px">
+      <!-- === EDIT LOGO: upload to repo and replace URL here for permanence === -->
+      <img id="logo" src="https://chatgpt.com/backend-api/estuary/content?id=file_000000000be46243bf003c9c16ca6bd8&ts=489056&p=fs&cid=1&sig=47850247fa0cf989f007af960a690ab0e8320ab43338b560e3837b4c507e6078&v=0" alt="logo" style="width:56px;height:56px;border-radius:10px;object-fit:cover">
+      <div>
+        <div class="brand">Unico Kitchen</div>
+        <small class="note">You cook — we follow (recipes, shop & gas)</small>
+      </div>
+    </div>
+
+    <nav class="tabs" id="navTabs" aria-label="Main tabs">
+      <div class="tab active" data-tab="recipes">Recipes</div>
+      <div class="tab" data-tab="shop">Shop</div>
+      <div class="tab" data-tab="gas">Gas</div>
+      <div class="tab" data-tab="fridge">Fridge</div>
+    </nav>
+
+    <div class="actions">
+      <div id="cartCount" class="count">0</div>
+      <!-- === EDIT PHONE NUMBER (international, no +) === -->
+      <button id="sendOrderHeader" class="ghost">Send Order</button>
+      <button id="sendPlanHeader" class="ghost">Send Plan</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- RECIPES tab -->
+  <section id="recipes" class="tab-panel">
+    <h2>All Recipes</h2>
+    <small class="note">Click "Cook (WhatsApp)" to send a friendly recipe message (no prices).</small>
+    <div id="recipesGrid" class="grid"></div>
+  </section>
+
+  <!-- SHOP tab -->
+  <section id="shop" class="tab-panel hidden">
+    <h2>Shop</h2>
+    <small class="note">Add shop items (priced) to the cart.</small>
+    <div id="shopGrid" class="shop-grid" style="margin-top:12px"></div>
+  </section>
+
+  <!-- GAS tab -->
+  <section id="gas" class="tab-panel hidden">
+    <h2>Gas Tokens</h2>
+    <div style="background:#fff;padding:12px;border-radius:8px">
+      <p class="note">Each gas minute = 1 token (KES per token below).</p>
+      <div style="display:flex;gap:10px;align-items:center">
+        <label>Tokens: <input id="gasQty" type="number" min="1" value="1" style="width:80px"></label>
+        <div>Price/token: <strong id="tokenPrice">50</strong> KES</div>
+        <button id="addGas" class="">Add</button>
+      </div>
+      <div style="margin-top:8px">Estimated: <strong id="gasTotal">50</strong> KES</div>
+    </div>
+  </section>
+
+  <!-- FRIDGE tab -->
+  <section id="fridge" class="tab-panel hidden">
+    <h2>Your Fridge</h2>
+    <small class="note">Saved ingredients (no prices). Click "View in shop" to go to the shop item.</small>
+    <div id="fridgeList" style="margin-top:12px"></div>
+  </section>
+
+</main>
+
+<!-- CART panel (priced items only) -->
+<div id="cartPanel" class="cart-panel" style="display:none" aria-live="polite">
+  <h3 style="margin:0 0 8px">Cart</h3>
+  <div id="cartItems"></div>
+  <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center">
+    <div><strong>Total:</strong> <span id="cartTotal">0</span> KES</div>
+    <div style="display:flex;gap:8px">
+      <button id="clearCart" class="ghost">Clear</button>
+      <button id="sendCart" >Send Order</button>
+    </div>
+  </div>
+</div>
+
+<footer>Built for Unico Kitchen — edit logo, phone, recipes and shop items in the JS below.</footer>
+
+<script>
+/* ============================
+   CONFIG — edit these values
+   ============================ */
+const CONFIG = {
+  PHONE: '254798459336',            // <-- replace with your WhatsApp number (international format, no +)
+  TOKEN_PRICE: 50,                  // <-- gas token price in KES
+  // LOGO: upload logo to repo and update the <img id="logo"> src above for permanence
+};
+
+/* ============================
+   DATA — simple & editable
+   - Add recipes or shop items here
+   - To map ingredient -> shop product, set ingredient.shopId to shopItems.id
+   ============================ */
+
+/* --- Recipes (no prices) --- */
+const recipes = [
+  {
+    id: 'chicken-pilau',
+    title: 'Chicken Pilau',
+    image: 'https://img-global.cpcdn.com/recipes/cefe9d01076b938b/300x426f0.5_0.56875_1.0q80/chicken-pilau-recipe-main-photo.webp',
+    ingredients: [
+      { name: '3 cups basmati rice', shopId: 'rice1' },
+      { name: '2 tbs pilau masala', shopId: 'pilau-spice' },
+      { name: 'Onions', shopId: 'onion1' },
+      { name: 'Salt', shopId: 'salt1' },
+      { name: 'Garlic ginger paste', shopId: 'garlic1' },
+      { name: '6 cups hot water' },
+      { name: '2 kg chicken pieces', shopId: 'chicken1' }
+    ],
+    steps: [
+      'Fry onions until dark brown (keeps stirring).',
+      'Add garlic-ginger paste and spices; stir until fragrant.',
+      'Stir in chicken, cook 5 min; add rice & water and simmer until done.'
+    ]
+  },
+  {
+    id: 'ugali',
+    title: 'Ugali (Maize meal)',
+    image: 'https://images.unsplash.com/photo-1564758866810-0d9b3e3b2b20?w=1200&q=60',
+    ingredients: [
+      { name: '2 cups maize flour', shopId: 'maize1' },
+      { name: '4 cups water' },
+      { name: 'Salt', shopId: 'salt1' }
+    ],
+    steps: ['Boil water with salt.', 'Add maize flour slowly while stirring.', 'Cook until firm and serve.']
+  },
+  {
+    id: 'chapati',
+    title: 'Chapati',
+    image: 'https://images.unsplash.com/photo-1604908177522-7c2c9fa0d6c3?w=1200&q=60',
+    ingredients: [
+      { name: '2 cups flour', shopId: 'flour1' },
+      { name: 'Water' },
+      { name: 'Oil', shopId: 'oil1' }
+    ],
+    steps: ['Mix to soft dough, rest, roll thin and cook on a hot skillet.']
+  },
+  {
+    id: 'indomie',
+    title: 'Indomie (instant noodles)',
+    image: 'https://images.unsplash.com/photo-1586816005257-8b6f50b2f2b0?w=1200&q=60',
+    ingredients: [
+      { name: '1 packet noodles', shopId: 'noodles1' },
+      { name: 'Optional veg', shopId: 'veg1' }
+    ],
+    steps: ['Boil noodles 2 minutes, stir-fry with veg, serve hot.']
+  }
+];
+
+/* --- Shop items (priced) --- */
+const shopItems = [
+  { id: 'rice1', name: 'Basmati Rice 2kg', price: 200, image: 'https://images.unsplash.com/photo-1604908177522-7c2c9fa0d6c3?w=800&q=60' },
+  { id: 'pilau-spice', name: 'Pilau Masala 100g', price: 60, image: 'https://images.unsplash.com/photo-1543353071-873f17a7a088?w=800&q=60' },
+  { id: 'onion1', name: 'Onions 1kg', price: 60, image: 'https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=800&q=60' },
+  { id: 'salt1', name: 'Salt 1kg', price: 30, image: 'https://images.unsplash.com/photo-1585238342028-7c6a3c6e0a0f?w=800&q=60' },
+  { id: 'garlic1', name: 'Garlic paste 200g', price: 80, image: 'https://images.unsplash.com/photo-1543353071-873f17a7a088?w=800&q=60' },
+  { id: 'chicken1', name: 'Chicken 1kg', price: 450, image: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=800&q=60' },
+  { id: 'maize1', name: 'Maize (maize meal) 2kg', price: 150, image: 'https://images.unsplash.com/photo-1601004890684-d8cbf643f5f2?w=800&q=60' },
+  { id: 'flour1', name: 'All-purpose flour 2kg', price: 220, image: 'https://images.unsplash.com/photo-1586201375761-83865001e7a5?w=800&q=60' },
+  { id: 'oil1', name: 'Cooking oil 1L', price: 350, image: 'https://images.unsplash.com/photo-1580910051070-8a6c30a08a4a?w=800&q=60' },
+  { id: 'noodles1', name: 'Instant noodles (1pc)', price: 70, image: 'https://images.unsplash.com/photo-1586816005257-8b6f50b2f2b0?w=800&q=60' },
+  { id: 'veg1', name: 'Mixed veg 500g', price: 120, image: 'https://images.unsplash.com/photo-1506806732259-39c2d0268443?w=800&q=60' }
+];
+
+/* ============================
+   State (persisted)
+   - cart: priced items only
+   - fridge: saved ingredients (no price)
+   - planned: recipe ids (no price)
+   ============================ */
+const state = {
+  cart: JSON.parse(localStorage.getItem('uk_cart') || '[]'),
+  fridge: JSON.parse(localStorage.getItem('uk_fridge') || '[]'),
+  planned: JSON.parse(localStorage.getItem('uk_planned') || '[]'),
+  tokenPrice: Number(localStorage.getItem('uk_tokenPrice') || CONFIG.TOKEN_PRICE)
+};
+
+/* ============================
+   Helpers
+   ============================ */
+function saveState(){ 
+  localStorage.setItem('uk_cart', JSON.stringify(state.cart));
+  localStorage.setItem('uk_fridge', JSON.stringify(state.fridge));
+  localStorage.setItem('uk_planned', JSON.stringify(state.planned));
+  localStorage.setItem('uk_tokenPrice', String(state.tokenPrice));
+  renderCart(); renderFridge(); renderCartCount(); renderPlanCount();
+}
+
+function findShopById(id){ return shopItems.find(s => s.id === id); }
+function showToast(text){ /* tiny visual feedback */ console.log(text); }
+
+/* small utility to blink a button */
+function blinkBtn(el){
+  el.classList.add('blink');
+  setTimeout(()=> el.classList.remove('blink'), 900);
+}
+
+/* ============================
+   Renderers
+   ============================ */
+function renderRecipes(){
+  const grid = document.getElementById('recipesGrid'); grid.innerHTML = '';
+  recipes.forEach(r=>{
+    const card = document.createElement('div'); card.className='card';
+    const ingLines = r.ingredients.map(i => `<div class="ingredient-row"><div>${i.name}</div><div>${i.shopId ? `<button class="ghost" onclick="addToFridge('${escapeQuotes(i.name)}','${i.shopId}')">Add to Fridge</button>` : ''}</div></div>`).join('');
+    card.innerHTML = `
+      <img src="${r.image}" alt="${r.title}">
+      <h3>${r.title}</h3>
+      <div class="buttons">
+        <button class="ghost" onclick="toggleDetails('${r.id}', this)">View ingredients & steps</button>
+        <button class="ghost" onclick="planRecipe('${r.id}', this)">Plan</button>
+        <button onclick="sendRecipeWhatsApp('${r.id}', this)">Cook (WhatsApp)</button>
+        <button class="ghost" onclick="addRecipeIngredientsToCart('${r.id}')">Add ingredients → Shop</button>
+      </div>
+      <div id="details-${r.id}" class="hidden" style="margin-top:10px">
+        <strong>Ingredients</strong>
+        ${ingLines}
+        <strong style="display:block;margin-top:8px">Steps</strong>
+        <ol style="margin:6px 0 0 18px">${r.steps.map(s => `<li>${s}</li>`).join('')}</ol>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function renderShop(){
+  const grid = document.getElementById('shopGrid'); grid.innerHTML = '';
+  shopItems.forEach(s=>{
+    const card = document.createElement('div'); card.className='card shop-item'; card.id = 'shop-' + s.id;
+    card.innerHTML = `
+      <img src="${s.image}" alt="${s.name}">
+      <h4>${s.name}</h4>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+        <div><strong>${s.price}</strong> KES</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="ghost" onclick="addToFridge('${escapeQuotes(s.name)}','${s.id}')">Save</button>
+          <button onclick="addShopToCart('${s.id}')">Add to cart</button>
+        </div>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function renderFridge(){
+  const el = document.getElementById('fridgeList'); el.innerHTML = '';
+  if(state.fridge.length === 0) { el.innerHTML = '<div class="card">Your fridge is empty.</div>'; return; }
+  state.fridge.forEach(f=>{
+    const c = document.createElement('div'); c.className = 'card';
+    c.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div><strong>${f.name}</strong></div><div><button class="ghost" onclick="goToShop('${f.shopId}')">View in shop</button></div></div>`;
+    el.appendChild(c);
+  });
+}
+
+function renderCart(){
+  const el = document.getElementById('cartItems'); if(!el) return;
+  el.innerHTML = '';
+  if(state.cart.length === 0){ el.innerHTML = '<div class="card">Cart is empty</div>'; document.getElementById('cartTotal').innerText = 0; return; }
+  let total = 0;
+  state.cart.forEach((c, idx) => {
+    const row = document.createElement('div'); row.className = 'card'; row.style.display='flex'; row.style.justifyContent='space-between'; row.style.alignItems='center'; row.style.marginBottom='6px';
+    row.innerHTML = `<div>${c.name} x ${c.qty}</div><div>${c.price * c.qty} KES <button class="ghost" onclick="removeCartItem(${idx})">Remove</button></div>`;
+    el.appendChild(row);
+    total += c.price * c.qty;
+  });
+  document.getElementById('cartTotal').innerText = total;
+}
+
+/* update small top cart count */
+function renderCartCount(){
+  const cnt = state.cart.reduce((s,i)=>s+i.qty,0);
+  document.getElementById('cartCount').innerText = cnt;
+}
+
+/* plan count UI (simple) */
+function renderPlanCount(){ /* not shown but kept for extensibility */ }
+
+/* ============================
+   Actions
+   ============================ */
+
+/* toggle recipe details */
+function toggleDetails(id, btn){
+  const el = document.getElementById('details-' + id);
+  if(el.classList.contains('hidden')) { el.classList.remove('hidden'); btn.classList.add('ghost'); } else { el.classList.add('hidden'); btn.classList.remove('ghost'); }
+}
+
+/* Plan a recipe (no price) */
+function planRecipe(id, btn){
+  if(!state.planned.includes(id)) state.planned.push(id);
+  saveState();
+  showToast('Planned: ' + (recipes.find(r=>r.id===id) || {}).title);
+  blinkBtn(btn);
+}
+
+/* Send recipe polite WhatsApp message (no prices) */
+function sendRecipeWhatsApp(id, btn){
+  const r = recipes.find(x=>x.id===id); if(!r) return;
+  const lines = [];
+  lines.push(`Hello! I want to cook *${r.title}* today.`);
+  lines.push('');
+  lines.push('Ingredients:');
+  r.ingredients.forEach(i => lines.push(`- ${i.name}`));
+  lines.push('');
+  lines.push('Steps (short):');
+  r.steps.slice(0,6).forEach((s,i) => lines.push(`${i+1}. ${s}`));
+  const url = `https://wa.me/${CONFIG.PHONE}?text=${encodeURIComponent(lines.join('\n'))}`;
+  blinkBtn(btn);
+  window.open(url,'_blank');
+}
+
+/* Add recipe ingredients to priced cart (shop) */
+function addRecipeIngredientsToCart(id){
+  const r = recipes.find(x=>x.id===id); if(!r) return;
+  r.ingredients.forEach(i=>{
+    if(i.shopId){
+      const s = findShopById(i.shopId);
+      if(s){
+        const existing = state.cart.find(c => c.id === s.id);
+        if(existing) existing.qty++;
+        else state.cart.push({ id: s.id, name: s.name, price: s.price, qty: 1 });
+      }
+    }
+  });
+  saveState(); renderCart();
+  showToast('Added recipe ingredients to cart');
+}
+
+/* Save an ingredient to fridge and switch to shop, highlight item */
+function addToFridge(name, shopId){
+  if(!state.fridge.find(f=>f.name===name && f.shopId===shopId)) state.fridge.push({ name, shopId });
+  saveState();
+  // go to shop and highlight
+  switchTab('shop');
+  setTimeout(()=> {
+    const el = document.getElementById('shop-' + shopId);
+    if(el){
+      el.style.boxShadow = '0 8px 30px rgba(255,107,53,.18)';
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(()=> el.style.boxShadow = '', 900);
+    }
+  }, 300);
+}
+
+/* Add a shop item to cart (priced) */
+function addShopToCart(shopId){
+  const s = findShopById(shopId); if(!s) return;
+  const existing = state.cart.find(c => c.id === s.id);
+  if(existing) existing.qty++;
+  else state.cart.push({ id: s.id, name: s.name, price: s.price, qty: 1 });
+  saveState(); renderCart();
+}
+
+/* remove cart item */
+function removeCartItem(index){
+  state.cart.splice(index,1);
+  saveState(); renderCart();
+}
+
+/* clear cart */
+document.getElementById('clearCart').addEventListener('click', ()=>{
+  if(!confirm('Clear cart?')) return;
+  state.cart = []; saveState(); renderCart();
+});
+
+/* GAS: add tokens (priced item) */
+const gasQtyEl = document.getElementById('gasQty');
+const gasTotalEl = document.getElementById('gasTotal');
+document.getElementById('tokenPrice').innerText = state.tokenPrice;
+function updateGasTotal(){ gasTotalEl.innerText = (Number(gasQtyEl.value) || 1) * state.tokenPrice; }
+gasQtyEl.addEventListener('input', updateGasTotal);
+document.getElementById('addGas').addEventListener('click', ()=>{
+  const qty = Number(gasQtyEl.value) || 1;
+  // use one entry for tokens
+  const id = 'gas-token';
+  const existing = state.cart.find(c => c.id === id);
+  if(existing) existing.qty += qty;
+  else state.cart.push({ id, name: `Gas tokens x${qty}`, price: state.tokenPrice, qty });
+  saveState(); renderCart();
+  showToast('Gas tokens added to cart');
+});
+
+/* ============================
+   WhatsApp message builders
+   ============================ */
+
+/* build cart order message (priced) */
+function buildCartMessage(){
+  const lines = ['🛒 Unico Kitchen Order:'];
+  if(state.cart.length === 0) lines.push('(Cart is empty)');
+  state.cart.forEach(c => lines.push(`- ${c.name} x ${c.qty} = ${c.price * c.qty} KES`));
+  const total = state.cart.reduce((s,i) => s + i.price * i.qty, 0);
+  lines.push(`Total: ${total} KES`);
+  if(state.fridge.length > 0){
+    lines.push('');
+    lines.push('Saved fridge items:');
+    state.fridge.forEach(f => lines.push(`- ${f.name}`));
+  }
+  return lines.join('\n');
+}
+
+/* Send cart (priced) to WhatsApp — blinks button */
+document.getElementById('sendCart')?.addEventListener('click', function(){
+  blinkBtn(this);
+  const msg = buildCartMessage();
+  window.open(`https://wa.me/${CONFIG.PHONE}?text=${encodeURIComponent(msg)}`, '_blank');
+});
+/* Header send order */
+document.getElementById('sendOrderHeader').addEventListener('click', function(){
+  blinkBtn(this);
+  const msg = buildCartMessage();
+  window.open(`https://wa.me/${CONFIG.PHONE}?text=${encodeURIComponent(msg)}`, '_blank');
+});
+
+/* Plan message (no prices) */
+function buildPlanMessage(){
+  if(state.planned.length === 0) return 'Hello! I have no planned recipes yet.';
+  const lines = ['Hello! I plan to cook:'];
+  state.planned.forEach(id => {
+    const r = recipes.find(rr => rr.id === id);
+    if(r) lines.push(`- ${r.title}`);
+  });
+  return lines.join('\n');
+}
+document.getElementById('sendPlanHeader').addEventListener('click', function(){
+  blinkBtn(this);
+  const msg = buildPlanMessage();
+  window.open(`https://wa.me/${CONFIG.PHONE}?text=${encodeURIComponent(msg)}`, '_blank');
+});
+
+/* ============================
+   Navigation & init
+   ============================ */
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== name));
+  if(name === 'shop') renderShop();
+  if(name === 'recipes') renderRecipes();
+  if(name === 'fridge') renderFridge();
+  if(name === 'gas') updateGasTotal();
+}
+document.getElementById('navTabs').addEventListener('click', (e) => { if(e.target.dataset.tab) switchTab(e.target.dataset.tab); });
+
+/* Open/close cart panel */
+const cartPanel = document.getElementById('cartPanel');
+document.getElementById('cartCount').addEventListener('click', ()=>{
+  cartPanel.style.display = cartPanel.style.display === 'none' ? 'block' : 'none';
+  renderCart();
+});
+/* also toggle by clicking the count number */
+document.getElementById('cartCount').addEventListener('dblclick', ()=> { cartPanel.style.display='block'; renderCart(); });
+
+/* go to shop item (used by fridge) */
+function goToShop(shopId){
+  switchTab('shop');
+  setTimeout(()=> { const el = document.getElementById('shop-' + shopId); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); el.style.boxShadow='0 8px 30px rgba(255,107,53,.18)'; setTimeout(()=>el.style.boxShadow='',900);} }, 200);
+}
+
+/* add shop-to-cart helper exposed to inline handlers */
+window.addToFridge = addToFridge;
+window.addToCart = addShopToCart;
+window.toggleDetails = toggleDetails;
+window.planRecipe = planRecipe;
+
+/* little escape for quotes in HTML attributes */
+function escapeQuotes(s){ return String(s || '').replace(/'/g,"\\'").replace(/"/g,'&quot;'); }
+
+/* ============================
+   Initialize UI
+   ============================ */
+(function init(){
+  state.tokenPrice = CONFIG.TOKEN_PRICE;
+  document.getElementById('tokenPrice').innerText = state.tokenPrice;
+  document.getElementById('gasTotal').innerText = state.tokenPrice * (Number(document.getElementById('gasQty').value) || 1);
+  renderRecipes();
+  renderShop();
+  renderFridge();
+  renderCart();
+  renderCartCount();
+  renderPlanCount();
+  // ensure cart panel hidden initially
+  cartPanel.style.display = 'none';
+})();
+
+</script>
+</body>
+</html>
